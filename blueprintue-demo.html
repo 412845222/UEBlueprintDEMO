@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BlueprintUE 渲染 Demo</title>
+    <link rel="stylesheet" href="/vendor/blueprintue/render.css" />
+    <style>
+      body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; padding: 16px; background:#1e1e1e; color:#ddd; }
+      header { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+      header h1 { font-size:16px; font-weight:600; margin:0; }
+      .toolbar { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+      .toolbar button { background:#2d6cdf; color:#fff; border:0; padding:8px 12px; border-radius:6px; cursor:pointer; }
+      .toolbar button.secondary { background:#3a3a3a; }
+      .grid { display:grid; grid-template-columns: 1fr 1fr; gap:12px; }
+      textarea { width:100%; min-height:180px; background:#0f0f0f; color:#bfbfbf; border:1px solid #333; border-radius:6px; padding:10px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:12px; }
+      .stage-wrap { background:#0f0f0f; border:1px solid #333; border-radius:8px; padding:8px; }
+      .hint { color:#9aa0a6; font-size:12px; line-height:1.5; }
+      .ok { color:#6ee7a8; }
+      .err { color:#f87171; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>BlueprintUE 渲染 Demo（自托管 render.js + render.css）</h1>
+    </header>
+
+    <div class="toolbar">
+      <button id="btnRender">渲染（Render）</button>
+      <button id="btnExport">导出 PNG（Export Image）</button>
+      <button id="btnReset" class="secondary">重置（Reset View）</button>
+      <span id="status" class="hint"></span>
+    </div>
+
+    <div class="grid">
+      <div>
+        <textarea id="bpText" placeholder="在此粘贴 Blueprint 文本（.utxt）。建议从 uasset-reader-js 的 tests/uassets 中复制示例，如 ue50/BP_Actor_Simple.utxt 或 ue57/Actor.utxt。"></textarea>
+        <p class="hint">提示：本 Demo 仅演示渲染与导出流程。若初次渲染失败，通常是粘贴的文本不完整或格式不符；请直接从示例文件粘贴原始内容。</p>
+      </div>
+      <div class="stage-wrap">
+        <div id="stage"></div>
+      </div>
+    </div>
+
+    <script src="/vendor/blueprintue/render.js"></script>
+    <script>
+      (function () {
+        const stage = document.getElementById('stage');
+        const input = document.getElementById('bpText');
+        const btnRender = document.getElementById('btnRender');
+        const btnExport = document.getElementById('btnExport');
+        const btnReset = document.getElementById('btnReset');
+        const status = document.getElementById('status');
+
+        // 使用空文本启动，允许后续 updateBlueprintText 动态更新
+        const main = new window.blueprintUE.render.Main('', stage, { height: '600px' });
+        main.start(function (ok, err) {
+          status.textContent = ok ? '初始化完成，可粘贴文本后渲染' : ('初始化失败: ' + (err && err.message));
+          status.className = 'hint ' + (ok ? 'ok' : 'err');
+        });
+
+        btnRender.addEventListener('click', function () {
+          const text = input.value || '';
+          status.textContent = '渲染中…';
+          status.className = 'hint';
+          main.updateBlueprintText(text, function (ok, err) {
+            if (ok) {
+              status.textContent = '渲染成功';
+              status.className = 'hint ok';
+            } else {
+              status.textContent = '渲染失败: ' + (err && err.message);
+              status.className = 'hint err';
+            }
+          });
+        });
+
+        btnReset.addEventListener('click', function () {
+          // 回到默认缩放与位置
+          main.moveTo(0, 0, 1);
+          status.textContent = '已重置视图';
+          status.className = 'hint';
+        });
+
+        btnExport.addEventListener('click', function () {
+          // 通过 UI 面板按钮触发 export（内部会发出 editor__generate_image 事件）
+          const root = stage.querySelector('.bue-render');
+          if (!root) return;
+          const panel = root.querySelector('.panel');
+          // 确保面板已展开
+          if (panel && (panel.style.display === 'none' || panel.style.display === '')) {
+            const toggler = root.querySelector('.frame-header__buttons-panel');
+            if (toggler) toggler.click();
+          }
+          const genBtn = root.querySelector('.panel .panel__button[data-feature-panel-name="generate-image"]');
+          if (genBtn) {
+            genBtn.click();
+            status.textContent = '生成 PNG 中…';
+            status.className = 'hint';
+          } else {
+            status.textContent = '未找到导出按钮，请确认 CSS/JS 是否加载成功';
+            status.className = 'hint err';
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>
